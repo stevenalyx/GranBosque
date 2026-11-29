@@ -1,12 +1,17 @@
-import os
 from pathlib import Path
+from decouple import config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-change-me-before-deployment')
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
-ALLOWED_HOSTS = [host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if host.strip()]
-CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
+DEBUG = config('DJANGO_DEBUG', default=True, cast=bool)
+SECRET_KEY = config('DJANGO_SECRET_KEY', default='')
+if not SECRET_KEY:
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('DJANGO_SECRET_KEY debe configurarse cuando DEBUG=False.')
+    SECRET_KEY = 'dev-only-change-me-before-deployment'
+ALLOWED_HOSTS = [host.strip() for host in config('DJANGO_ALLOWED_HOSTS', default='localhost,127.0.0.1').split(',') if host.strip()]
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in config('DJANGO_CSRF_TRUSTED_ORIGINS', default='').split(',') if origin.strip()]
 
 INSTALLED_APPS = [
     'django.contrib.admin', 'django.contrib.auth', 'django.contrib.contenttypes',
@@ -34,15 +39,18 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = 'bosque.wsgi.application'
 
-DB_ENGINE = os.environ.get('DB_ENGINE', 'django.db.backends.sqlite3')
+DB_ENGINE = config('DB_ENGINE', default='django.db.backends.mysql')
 if DB_ENGINE.endswith('sqlite3'):
-    DATABASES = {'default': {'ENGINE': DB_ENGINE, 'NAME': os.environ.get('DB_NAME', str(BASE_DIR / 'db.sqlite3'))}}
+    DATABASES = {'default': {'ENGINE': DB_ENGINE, 'NAME': config('DB_NAME', default=str(BASE_DIR / 'db.sqlite3'))}}
 else:
     DATABASES = {'default': {
-        'ENGINE': DB_ENGINE, 'NAME': os.environ.get('DB_NAME', 'bosque'),
-        'USER': os.environ.get('DB_USER', ''), 'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-        'HOST': os.environ.get('DB_HOST', 'localhost'), 'PORT': os.environ.get('DB_PORT', ''),
-        'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', '60')),
+        'ENGINE': DB_ENGINE,
+        'NAME': config('DB_NAME', default='bosque'),
+        'USER': config('DB_USER', default='bosque'),
+        'PASSWORD': config('DB_PASSWORD', default=''),
+        'HOST': config('DB_HOST', default='127.0.0.1'),
+        'PORT': config('DB_PORT', default='3306' if DB_ENGINE.endswith('mysql') else '5432'),
+        'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
         'OPTIONS': {'charset': 'utf8mb4'} if DB_ENGINE.endswith('mysql') else {},
     }}
 
@@ -53,7 +61,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 LANGUAGE_CODE = 'es'
-TIME_ZONE = os.environ.get('DJANGO_TIME_ZONE', 'America/Santiago')
+TIME_ZONE = config('DJANGO_TIME_ZONE', default='America/Santiago')
 USE_I18N = True
 USE_L10N = True
 USE_TZ = True
@@ -74,10 +82,10 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 SECURE_REFERRER_POLICY = 'same-origin'
 if not DEBUG:
-    SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', 'True').lower() in ('1', 'true', 'yes')
+    SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default=True, cast=bool)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000, cast=int)
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 

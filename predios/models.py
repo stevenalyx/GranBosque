@@ -98,7 +98,13 @@ class Personal(models.Model):
         rut = self.rut.replace('.', '').replace('-', '').upper()
         if len(rut) < 2 or not rut[:-1].isdigit() or rut[-1] not in '0123456789K':
             raise ValidationError({'rut': 'Ingresa un RUT válido, por ejemplo 12345678-9.'})
-        self.rut = f'{int(rut[:-1])}-{rut[-1]}'
+        digits = rut[:-1]
+        total = sum(int(digit) * weight for digit, weight in zip(digits[::-1], [2, 3, 4, 5, 6, 7] * ((len(digits) // 6) + 1)))
+        remainder = 11 - (total % 11)
+        check_digit = '0' if remainder == 11 else 'K' if remainder == 10 else str(remainder)
+        if rut[-1] != check_digit:
+            raise ValidationError({'rut': 'El dígito verificador del RUT no es válido.'})
+        self.rut = f'{int(digits)}-{check_digit}'
 
     def __str__(self):
         return f'{self.nombres} {self.apellidos}'

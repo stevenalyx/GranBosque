@@ -2,6 +2,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.pagination import PageNumberPagination
 from .models import Predio, FuenteAgua, Brigada, Personal, Operativo, HistorialOperacion
 from .serializers import PredioSerializer, FuenteAguaSerializer, BrigadaSerializer, PersonalSerializer, OperativoSerializer
 
@@ -13,11 +14,13 @@ def endpoint(entidad):
     @permission_classes([IsAuthenticated])
     def view(request):
         if request.method == 'GET':
-            return Response(serializer_class(model.objects.all(), many=True).data)
+            paginator = PageNumberPagination()
+            page = paginator.paginate_queryset(model.objects.all(), request)
+            return paginator.get_paginated_response(serializer_class(page, many=True).data)
         perfil = getattr(request.user, 'perfil_bosque', None)
         if not request.user.is_superuser and (not perfil or perfil.rol not in ('Administrador', 'Operador')):
             return Response({'detail': 'No tienes permiso para crear registros.'}, status=status.HTTP_403_FORBIDDEN)
-        serializer = serializer_class(data=request.data)
+        serializer = serializer_class(data=request.data, context={'request': request})
         if serializer.is_valid():
             extra = {}
             if model is Predio: extra['creado_por'] = request.user

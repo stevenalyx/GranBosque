@@ -35,7 +35,7 @@
   </ul><div class="d-flex align-items-center gap-3 text-white"><a class="nav-link" href="{% url 'predios:perfil' %}" aria-label="Perfil de {{ user.get_full_name|default:user.username }}"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ user.get_full_name|default:user.username }}</a><form method="post" action="{% url 'predios:logout' %}">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Salir</button></form></div></div>{% endif %}
 </div></nav></header>
 <main id="contenido" class="container-fluid px-lg-4 py-4">
-{% if messages %}<section aria-label="Notificaciones" class="mb-3">{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert"><span>{{ message }}</span><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar notificación"></button></div>{% endfor %}</section>{% endif %}
+{% if messages %}<section aria-label="Notificaciones" class="mb-3">{% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert"><span>{{ message }}</span><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar notificación"></button></div>{% endfor %}</section>{% endif %}
 {% block content %}{% endblock %}
 </main><footer class="container-fluid px-lg-4 pb-3"><small>Gestión y coordinación de recursos para brigadas forestales.</small></footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>{% block scripts %}{% endblock %}

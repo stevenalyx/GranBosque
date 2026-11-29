@@ -5,7 +5,7 @@ from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.db.models import Q, Count
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
@@ -13,7 +13,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import FormView
 from .decorators import roles_permitidos
 from .forms import PredioForm, FuenteAguaForm, BrigadaForm, PersonalForm, OperativoForm, PerfilUsuarioForm, PerfilContactoForm
-from .models import Predio, FuenteAgua, Brigada, Personal, Operativo, HistorialOperacion
+from .models import Predio, FuenteAgua, Brigada, Personal, Operativo, Perfil, HistorialOperacion
 
 ENTIDADES = {
     'predios': (Predio, PredioForm, 'Predios', ['nombre', 'codigo', 'comuna', 'region'], ['estado', 'region']),
@@ -33,11 +33,23 @@ class AccesoView(LoginView):
     template_name = 'predios/login.html'
     redirect_authenticated_user = True
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        for name, field in form.fields.items():
+            field.widget.attrs.update({'class': 'form-control', 'aria-describedby': f'id_{name}_help id_{name}_error'})
+        return form
+
 
 class CambioClaveView(LoginRequiredMixin, PasswordChangeView):
     template_name = 'predios/form.html'
     success_url = reverse_lazy('predios:perfil')
-    extra_context = {'titulo': 'Cambiar contraseña'}
+    extra_context = {'titulo': 'Cambiar contraseña', 'entidad': 'predios'}
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        for name, field in form.fields.items():
+            field.widget.attrs.update({'class': 'form-control', 'aria-describedby': f'id_{name}_help id_{name}_error'})
+        return form
 
     def form_valid(self, form):
         messages.success(self.request, 'Contraseña actualizada correctamente.')
@@ -160,9 +172,10 @@ def entidad_eliminar(request, entidad, pk):
         return redirect('predios:dashboard')
     obj = get_object_or_404(ENTIDADES[entidad][0], pk=pk)
     label = str(obj)
-    HistorialOperacion.objects.create(usuario=request.user, accion='Eliminación', entidad=obj.__class__.__name__, registro_id=obj.pk, descripcion=f'Eliminó {label}')
+    record_id = obj.pk
     try:
         obj.delete()
+        HistorialOperacion.objects.create(usuario=request.user, accion='Eliminación', entidad=obj.__class__.__name__, registro_id=record_id, descripcion=f'Eliminó {label}')
         messages.success(request, 'Registro eliminado correctamente.')
     except Exception:
         messages.error(request, 'No se puede eliminar: existen registros relacionados que lo requieren.')
@@ -173,10 +186,13 @@ def entidad_eliminar(request, entidad, pk):
 @roles_permitidos('Administrador', 'Operador')
 @require_POST
 def cambiar_estado_operativo(request, pk):
+    is_async = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     obj = get_object_or_404(Operativo, pk=pk)
     nuevo = request.POST.get('estado')
     transiciones = {'Pendiente': {'En proceso', 'Cancelado'}, 'En proceso': {'Completado', 'Cancelado'}}
     if nuevo not in transiciones.get(obj.estado, set()):
+        if is_async:
+            return JsonResponse({'ok': False, 'message': 'La transición de estado solicitada no está permitida.'}, status=400)
         messages.error(request, 'La transición de estado solicitada no está permitida.')
     else:
         anterior = obj.estado
@@ -188,17 +204,21 @@ def cambiar_estado_operativo(request, pk):
             obj.full_clean()
             obj.save()
             registrar(request, 'Cambio de estado', obj, f'{obj.nombre}: {anterior} → {nuevo}')
+            if is_async:
+                return JsonResponse({'ok': True, 'message': f'Operativo actualizado a {nuevo}.', 'estado': nuevo})
             messages.success(request, f'Operativo actualizado a {nuevo}.')
         except Exception as exc:
+            if is_async:
+                return JsonResponse({'ok': False, 'message': str(exc)}, status=400)
             messages.error(request, str(exc))
     return redirect('predios:detalle', entidad='operativos', pk=pk)
 
 
 @login_required
 def perfil(request):
-    contacto, _ = __import__('predios.models', fromlist=['Perfil']).Perfil.objects.get_or_create(usuario=request.user)
-    user_form = PerfilUsuarioForm(request.POST or None, instance=request.user, prefix='usuario')
-    profile_form = PerfilContactoForm(request.POST or None, instance=contacto, prefix='contacto')
+    contacto, _ = Perfil.objects.get_or_create(usuario=request.user)
+    user_form = PerfilUsuarioForm(request.POST or None, instance=request.user)
+    profile_form = PerfilContactoForm(request.POST or None, instance=contacto)
     if request.method == 'POST' and user_form.is_valid() and profile_form.is_valid():
         user_form.save(); profile_form.save()
         messages.success(request, 'Perfil actualizado.')

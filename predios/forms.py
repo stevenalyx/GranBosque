@@ -9,11 +9,13 @@ User = get_user_model()
 class AccessibleModelForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
+        for name, field in self.fields.items():
             field.widget.attrs.setdefault('class', 'form-control')
+            if isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+                field.widget.attrs['class'] = 'form-select'
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs['class'] = 'form-check-input'
-            field.widget.attrs.setdefault('aria-describedby', f'{field.widget.attrs.get("id", "")}_help')
+            field.widget.attrs['aria-describedby'] = f'id_{name}_help id_{name}_error'
 
 
 class PredioForm(AccessibleModelForm):
@@ -42,10 +44,16 @@ class PersonalForm(AccessibleModelForm):
 
 
 class OperativoForm(AccessibleModelForm):
+    responsable = forms.ModelChoiceField(queryset=User.objects.all(), required=False, label='Responsable')
     class Meta:
         model = Operativo
         fields = ['nombre', 'tipo', 'predio', 'brigada', 'responsable', 'estado', 'inicio', 'fin', 'detalle']
-        widgets = {'inicio': forms.DateTimeInput(attrs={'type': 'datetime-local'}), 'fin': forms.DateTimeInput(attrs={'type': 'datetime-local'}), 'detalle': forms.Textarea(attrs={'rows': 3})}
+        widgets = {'inicio': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'type': 'datetime-local'}), 'fin': forms.DateTimeInput(format='%Y-%m-%dT%H:%M', attrs={'type': 'datetime-local'}), 'detalle': forms.Textarea(attrs={'rows': 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['inicio'].input_formats = ['%Y-%m-%dT%H:%M']
+        self.fields['fin'].input_formats = ['%Y-%m-%dT%H:%M']
 
 
 class PerfilUsuarioForm(forms.ModelForm):
@@ -56,7 +64,7 @@ class PerfilUsuarioForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-            field.widget.attrs.update({'class': 'form-control', 'aria-label': field.label})
+            field.widget.attrs.update({'class': 'form-control', 'aria-label': field.label, 'aria-describedby': f'id_{name}_help id_{name}_error'})
 
 
 class PerfilContactoForm(forms.ModelForm):
@@ -66,4 +74,4 @@ class PerfilContactoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['telefono'].widget.attrs['class'] = 'form-control'
+        self.fields['telefono'].widget.attrs.update({'class': 'form-control', 'aria-label': self.fields['telefono'].label, 'aria-describedby': 'id_telefono_help id_telefono_error'})
