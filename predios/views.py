@@ -106,13 +106,15 @@ def entidad_lista(request, entidad):
         queryset = queryset.order_by(ordering)
     from django.core.paginator import Paginator
     page = Paginator(queryset, 15).get_page(request.GET.get('page'))
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
     choices = {field: model._meta.get_field(field).choices for field in filter_fields if model._meta.get_field(field).choices}
     if entidad in ('fuentes', 'brigadas'):
         choices['predio' if entidad == 'fuentes' else 'base'] = [(str(p.pk), p.nombre) for p in Predio.objects.order_by('nombre')]
     if entidad == 'personal':
         choices['brigada'] = [(str(b.pk), b.nombre) for b in Brigada.objects.order_by('nombre')]
     return render(request, 'predios/lista.html', {'page_obj': page, 'titulo': titulo, 'entidad': entidad,
-        'filter_fields': filter_fields, 'choices': choices, 'q': q, 'ordering': ordering})
+        'filter_fields': filter_fields, 'choices': choices, 'q': q, 'ordering': ordering, 'query_string': query_params.urlencode()})
 
 
 @login_required

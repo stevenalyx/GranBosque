@@ -4,16 +4,19 @@ Aplicación web de gestión para predios forestales, fuentes de agua, brigadas, 
 
 ## Requisitos y arranque local
 
-Se recomienda Python 3.9 o 3.10 porque Django 3.2 es una versión antigua. Cree un entorno virtual, instale `requirements.txt`, copie `.env.example` a `.env`, defina `DJANGO_SECRET_KEY` e ingrese las credenciales de su MySQL local. Si aún no tiene MySQL instalado, cambie `DB_ENGINE` a `django.db.backends.sqlite3` y quite las demás variables `DB_*` para usar SQLite mientras prueba la aplicación. Para PostgreSQL, configure el motor y credenciales correspondientes.
+Use Python 3.10 para Django 3.2. Copie `.env.example` a `.env`, instale `requirements.txt` dentro de un entorno virtual y configure las credenciales de la base de datos. En XAMPP, inicia MySQL/MariaDB, crea la base `bosque` en phpMyAdmin y usa el usuario `root` (normalmente sin contraseña en instalaciones locales). No se conecta a phpMyAdmin por HTTP: Django se conecta al servidor de base de datos en `127.0.0.1:3306`.
 
 ```powershell
-python -m venv .venv
+py -3.10 -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m django --version
 python manage.py migrate
 python manage.py seed_data
 python manage.py runserver
 ```
+
+El comando de versión debe mostrar `3.2.25`. Si muestra `5.2.x`, el proyecto se está ejecutando fuera del entorno virtual: actívalo antes de correr `manage.py`.
 
 Abra `http://127.0.0.1:8000/`. Datos de demostración (cambie estas claves antes de exponer el sistema): `admin / BosqueDemo2026!`, `operador / BosqueDemo2026!`, `consulta / BosqueDemo2026!`.
 

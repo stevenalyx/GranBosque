@@ -133,7 +133,7 @@ class Operativo(models.Model):
             raise ValidationError({'fin': 'La hora de término debe ser posterior al inicio.'})
         if self.estado == 'Completado' and not self.fin:
             raise ValidationError({'fin': 'Un operativo completado debe registrar su hora de término.'})
-        if self.estado in ('Pendiente', 'En proceso') and self.brigada_id:
+        if self.estado == 'En proceso' and self.brigada_id:
             ocupada = Operativo.objects.filter(brigada=self.brigada, estado='En proceso').exclude(pk=self.pk)
             if ocupada.exists():
                 raise ValidationError({'brigada': 'La brigada ya tiene un operativo en proceso.'})
