@@ -3,13 +3,8 @@ from decouple import config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+SECRET_KEY = config('DJANGO_SECRET_KEY', default='dev-only-change-me-before-deployment')
 DEBUG = config('DJANGO_DEBUG', default=True, cast=bool)
-SECRET_KEY = config('DJANGO_SECRET_KEY', default='')
-if not SECRET_KEY:
-    if not DEBUG:
-        from django.core.exceptions import ImproperlyConfigured
-        raise ImproperlyConfigured('DJANGO_SECRET_KEY debe configurarse cuando DEBUG=False.')
-    SECRET_KEY = 'dev-only-change-me-before-deployment'
 ALLOWED_HOSTS = [host.strip() for host in config('DJANGO_ALLOWED_HOSTS', default='localhost,127.0.0.1').split(',') if host.strip()]
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in config('DJANGO_CSRF_TRUSTED_ORIGINS', default='').split(',') if origin.strip()]
 
@@ -43,16 +38,16 @@ DB_ENGINE = config('DB_ENGINE', default='django.db.backends.mysql')
 if DB_ENGINE.endswith('sqlite3'):
     DATABASES = {'default': {'ENGINE': DB_ENGINE, 'NAME': config('DB_NAME', default=str(BASE_DIR / 'db.sqlite3'))}}
 else:
-    DATABASES = {'default': {
-        'ENGINE': DB_ENGINE,
-        'NAME': config('DB_NAME', default='bosque'),
-        'USER': config('DB_USER', default='bosque'),
-        'PASSWORD': config('DB_PASSWORD', default=''),
-        'HOST': config('DB_HOST', default='127.0.0.1'),
-        'PORT': config('DB_PORT', default='3306' if DB_ENGINE.endswith('mysql') else '5432'),
-        'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=60, cast=int),
-        'OPTIONS': {'charset': 'utf8mb4'} if DB_ENGINE.endswith('mysql') else {},
-    }}
+    DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'bosque',
+        'USER': 'root',
+        'PASSWORD': '',
+        'HOST': 'localhost',
+        'PORT': '3306',
+    } 
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

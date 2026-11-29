@@ -15,6 +15,7 @@ def endpoint(entidad):
     def view(request):
         if request.method == 'GET':
             paginator = PageNumberPagination()
+            paginator.page_size = 20
             page = paginator.paginate_queryset(model.objects.all(), request)
             return paginator.get_paginated_response(serializer_class(page, many=True).data)
         perfil = getattr(request.user, 'perfil_bosque', None)
