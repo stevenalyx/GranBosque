@@ -1,0 +1,65 @@
+{% extends 'predios/base.html' %}
+{% block title %}Cargos y accesos{% endblock %}
+{% block content %}
+<section aria-labelledby="titulo-cargos">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <p class="eyebrow mb-1">ADMINISTRACIÓN</p>
+      <h1 id="titulo-cargos" class="h2 mb-1">Cargos y accesos</h1>
+      <p class="text-secondary mb-0">Asigna un cargo a cada cuenta. Los permisos se aplican automáticamente.</p>
+    </div>
+  </div>
+  <section class="card p-3 p-md-4 mb-4" aria-labelledby="titulo-crear-usuario">
+    <h2 id="titulo-crear-usuario" class="h4">Crear usuario</h2>
+    <p class="text-secondary">Crea una cuenta de acceso y asígnale su cargo desde el inicio.</p>
+    <form method="post" action="{% url 'predios:gestion_cargos' %}" novalidate>
+      {% csrf_token %}<input type="hidden" name="action" value="create_user">
+      {% if crear_usuario_form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ crear_usuario_form.non_field_errors }}</div>{% endif %}
+      <div class="row g-3">
+        {% for field in crear_usuario_form %}
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span><span class="visually-hidden"> obligatorio</span>{% endif %}</label>
+            {{ field }}
+            <div class="form-text" id="{{ field.id_for_label }}_help">{{ field.help_text }}</div>
+            <div class="text-danger small" id="{{ field.id_for_label }}_error" role="alert">{{ field.errors }}</div>
+          </div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary mt-3" type="submit"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Crear cuenta</button>
+    </form>
+  </section>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <caption class="visually-hidden">Usuarios y cargos asignados</caption>
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Correo</th><th scope="col">Cargo y accesos</th><th scope="col"><span class="visually-hidden">Guardar</span></th></tr></thead>
+        <tbody>
+        {% for perfil_item in perfiles %}
+          <tr>
+            <th scope="row">{{ perfil_item.usuario.get_full_name|default:perfil_item.usuario.username }}<br><small class="text-secondary">@{{ perfil_item.usuario.username }}</small></th>
+            <td>{{ perfil_item.usuario.email|default:'—' }}</td>
+            <td>
+              <form id="cargo-form-{{ perfil_item.pk }}" method="post" action="{% url 'predios:gestion_cargos' %}" class="d-flex flex-wrap gap-2">
+                {% csrf_token %}<input type="hidden" name="perfil_id" value="{{ perfil_item.pk }}">
+                <label class="visually-hidden" for="cargo-{{ perfil_item.pk }}">Cargo para {{ perfil_item.usuario.username }}</label>
+                <select class="form-select" id="cargo-{{ perfil_item.pk }}" name="cargo" aria-label="Cargo para {{ perfil_item.usuario.username }}">
+                  {% for value,label in cargo_choices %}<option value="{{ value }}" {% if perfil_item.cargo == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+              </form>
+            </td>
+            <td><button class="btn btn-primary btn-sm" type="submit" form="cargo-form-{{ perfil_item.pk }}">Guardar</button></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="text-center text-secondary py-4">No hay perfiles de usuario registrados.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <aside class="card p-3 mt-3" aria-labelledby="titulo-reglas-cargos">
+    <h2 id="titulo-reglas-cargos" class="h5">Resumen de permisos</h2>
+    <p class="mb-2"><strong>Acceso total:</strong> Gerente, Jefe Patrimonio, Administrador Patrimonio, Supervisor, Guarda y Jefe Brigada.</p>
+    <p class="mb-0"><strong>Jefe Cuadrilla:</strong> puede crear predios, fuentes de agua y personal, y consultar/descargar reportes. Los demás cargos tienen acceso de consulta.</p>
+  </aside>
+</section>
+{% endblock %}

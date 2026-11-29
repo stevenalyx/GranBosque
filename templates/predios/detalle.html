@@ -1,9 +1,204 @@
-{% extends 'predios/base.html' %}{% load bosque_tags %}{% block title %}{{ obj }}{% endblock %}
-{% block content %}<section class="row justify-content-center" aria-labelledby="titulo-detalle"><div class="col-12 col-lg-9"><div class="card p-3 p-md-4"><div class="d-flex flex-wrap justify-content-between gap-2"><div><p class="text-secondary mb-1">{{ titulo }}</p><h1 id="titulo-detalle" class="h2">{{ obj }}</h1></div><div class="d-flex gap-2 align-items-start">{% if user.is_superuser or user.perfil_bosque.rol == 'Administrador' or user.perfil_bosque.rol == 'Operador' %}<a href="{% url 'predios:editar' entidad obj.pk %}" class="btn btn-outline-primary">Editar</a>{% endif %}<a href="{% url 'predios:lista' entidad %}" class="btn btn-outline-secondary">Volver</a></div></div>
-<dl class="row mt-3">{% for field in obj._meta.fields %}{% if field.name != 'id' and field.name != 'creado_por' %}<dt class="col-sm-4">{{ field.verbose_name|capfirst }}</dt><dd class="col-sm-8">{% if field.name == 'estado' and entidad == 'operativos' %}<span id="estado-operativo" class="badge text-bg-primary">{{ obj|get_attribute:field.name }}</span>{% else %}{{ obj|get_attribute:field.name|default:'—' }}{% endif %}</dd>{% endif %}{% endfor %}</dl>
-{% if entidad == 'operativos' %}{% if obj.estado == 'Pendiente' or obj.estado == 'En proceso' %}{% if user.is_superuser or user.perfil_bosque.rol == 'Administrador' or user.perfil_bosque.rol == 'Operador' %}<hr><h2 class="h5">Actualizar estado</h2><div id="estado-mensaje" aria-live="polite" role="status"></div><form id="form-estado" method="post" action="{% url 'predios:cambiar_estado' obj.pk %}" class="d-flex flex-wrap gap-2">{% csrf_token %}{% if obj.estado == 'Pendiente' %}<button class="btn btn-primary" name="estado" value="En proceso">Iniciar operativo</button>{% endif %}{% if obj.estado == 'En proceso' %}<button class="btn btn-success" name="estado" value="Completado">Marcar completado</button>{% endif %}<button class="btn btn-outline-danger" name="estado" value="Cancelado">Cancelar operativo</button></form>{% endif %}{% endif %}{% endif %}
-{% if user.is_superuser or user.perfil_bosque.rol == 'Administrador' %}<hr><button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalEliminar" aria-label="Eliminar {{ obj }}">Eliminar registro</button><div class="modal fade" id="modalEliminar" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="tituloModalEliminar" aria-describedby="textoModalEliminar"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="tituloModalEliminar">Confirmar eliminación</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body" id="textoModalEliminar">¿Eliminar “{{ obj }}”? Esta acción no se puede deshacer.</div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><form method="post" action="{% url 'predios:eliminar' entidad obj.pk %}">{% csrf_token %}<button type="submit" class="btn btn-danger">Sí, eliminar</button></form></div></div></div></div>{% endif %}</div></div></section>{% endblock %}
-{% block scripts %}{% if entidad == 'operativos' %}<script>
-const statusForm=document.getElementById('form-estado');
-if(statusForm){statusForm.addEventListener('submit',async event=>{event.preventDefault();const submitter=event.submitter;const data=new FormData(statusForm);if(submitter&&submitter.name)data.set(submitter.name,submitter.value);const feedback=document.getElementById('estado-mensaje');try{const response=await fetch(statusForm.action,{method:'POST',body:data,headers:{'X-Requested-With':'XMLHttpRequest'}});const result=await response.json();if(!response.ok)throw new Error(result.message||'No se pudo actualizar.');const badge=document.getElementById('estado-operativo');badge.textContent=result.estado;badge.className='badge '+(result.estado==='Completado'?'text-bg-success':result.estado==='Cancelado'?'text-bg-secondary':'text-bg-warning');feedback.className='alert alert-success';feedback.textContent=result.message;if(result.estado==='Completado'||result.estado==='Cancelado'){statusForm.remove()}else{const token=statusForm.querySelector('[name=csrfmiddlewaretoken]').value;statusForm.innerHTML='<input type="hidden" name="csrfmiddlewaretoken" value="'+token+'"><button class="btn btn-success" name="estado" value="Completado">Marcar completado</button><button class="btn btn-outline-danger" name="estado" value="Cancelado">Cancelar operativo</button>'}}catch(error){feedback.className='alert alert-danger';feedback.textContent=error.message}})}
-</script>{% endif %}{% endblock %}
+{% extends 'predios/base.html' %}
+
+{% block title %}{{ obj }}{% endblock %}
+
+{% block content %}
+  <section class="detail-page" aria-labelledby="titulo-detalle">
+    <div class="card detail-card p-3 p-md-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          <p class="eyebrow mb-1">{{ titulo }}</p>
+          <h1 id="titulo-detalle" class="h2 mb-0">{{ obj }}</h1>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if puede_editar %}
+            <a href="{% url 'predios:editar' entidad obj.pk %}" class="btn btn-primary">
+              <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar
+            </a>
+          {% endif %}
+          <a href="{% url 'predios:lista' entidad %}" class="btn btn-outline-secondary">
+            Volver al listado
+          </a>
+        </div>
+      </div>
+
+      <hr class="my-4">
+      <dl class="row detail-fields mb-0">
+        {% for label, value, field_name, related_entity, related_pk in detail_fields %}
+          <dt class="col-sm-4 col-lg-3">{{ label }}</dt>
+          <dd class="col-sm-8 col-lg-9">
+            {% if field_name == 'estado' and entidad == 'operativos' %}
+              <span id="estado-operativo" class="badge text-bg-primary">{{ value }}</span>
+            {% elif related_entity %}
+              <a href="{% url 'predios:detalle' related_entity related_pk %}">{{ value }}</a>
+            {% else %}
+              {{ value|linebreaksbr }}
+            {% endif %}
+          </dd>
+        {% endfor %}
+      </dl>
+
+      {% if related_sections %}
+        <div class="row g-3 mt-2">
+          {% for section in related_sections %}
+            <div class="col-12 col-lg-6">
+              <section class="related-card h-100">
+                <h2 class="h5">{{ section.titulo }}</h2>
+                {% if section.objetos %}
+                  <ul class="list-unstyled mb-0">
+                    {% for item in section.objetos %}
+                      <li class="py-2 border-bottom">
+                        <a href="{% url 'predios:detalle' section.entidad item.pk %}">
+                          {{ item }}
+                        </a>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <p class="text-secondary mb-0">Aún no hay registros asociados.</p>
+                {% endif %}
+              </section>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if entidad == 'operativos' %}
+        {% if obj.estado == 'Pendiente' or obj.estado == 'En proceso' %}
+          {% if puede_editar %}
+            <hr>
+            <h2 class="h5">Actualizar estado</h2>
+            <div id="estado-mensaje" aria-live="polite" role="status"></div>
+            <form
+              id="form-estado"
+              method="post"
+              action="{% url 'predios:cambiar_estado' obj.pk %}"
+              class="d-flex flex-wrap gap-2"
+            >
+              {% csrf_token %}
+              {% if obj.estado == 'Pendiente' %}
+                <button class="btn btn-primary" name="estado" value="En proceso">
+                  Iniciar operativo
+                </button>
+              {% endif %}
+              {% if obj.estado == 'En proceso' %}
+                <button class="btn btn-success" name="estado" value="Completado">
+                  Marcar completado
+                </button>
+              {% endif %}
+              <button class="btn btn-outline-danger" name="estado" value="Cancelado">
+                Cancelar operativo
+              </button>
+            </form>
+          {% endif %}
+        {% endif %}
+      {% endif %}
+
+      {% if puede_editar %}
+        <hr>
+        <button
+          class="btn btn-outline-danger"
+          data-bs-toggle="modal"
+          data-bs-target="#modalEliminar"
+          aria-label="Eliminar {{ obj }}"
+        >Eliminar registro</button>
+        <div
+          class="modal fade"
+          id="modalEliminar"
+          tabindex="-1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tituloModalEliminar"
+          aria-describedby="textoModalEliminar"
+        >
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h2 class="modal-title fs-5" id="tituloModalEliminar">
+                  Confirmar eliminación
+                </h2>
+                <button
+                  type="button"
+                  class="btn-close"
+                  data-bs-dismiss="modal"
+                  aria-label="Cerrar"
+                ></button>
+              </div>
+              <div class="modal-body" id="textoModalEliminar">
+                ¿Eliminar “{{ obj }}”? Esta acción no se puede deshacer.
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                  Cancelar
+                </button>
+                <form method="post" action="{% url 'predios:eliminar' entidad obj.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-danger">Sí, eliminar</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  {% if entidad == 'operativos' %}
+    <script>
+      const statusForm = document.getElementById('form-estado');
+
+      if (statusForm) {
+        statusForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const submitter = event.submitter;
+          const data = new FormData(statusForm);
+
+          if (submitter && submitter.name) {
+            data.set(submitter.name, submitter.value);
+          }
+
+          const feedback = document.getElementById('estado-mensaje');
+
+          try {
+            const response = await fetch(statusForm.action, {
+              method: 'POST',
+              body: data,
+              headers: {'X-Requested-With': 'XMLHttpRequest'},
+            });
+            const result = await response.json();
+
+            if (!response.ok) {
+              throw new Error(result.message || 'No se pudo actualizar.');
+            }
+
+            const badge = document.getElementById('estado-operativo');
+            badge.textContent = result.estado;
+            badge.className = 'badge ' + (
+              result.estado === 'Completado'
+                ? 'text-bg-success'
+                : result.estado === 'Cancelado'
+                  ? 'text-bg-secondary'
+                  : 'text-bg-warning'
+            );
+            feedback.className = 'alert alert-success';
+            feedback.textContent = result.message;
+
+            if (result.estado === 'Completado' || result.estado === 'Cancelado') {
+              statusForm.remove();
+            } else {
+              const token = statusForm.querySelector(
+                '[name=csrfmiddlewaretoken]'
+              ).value;
+              statusForm.innerHTML = '<input type="hidden" name="csrfmiddlewaretoken" value="' + token + '"><button class="btn btn-success" name="estado" value="Completado">Marcar completado</button><button class="btn btn-outline-danger" name="estado" value="Cancelado">Cancelar operativo</button>';
+            }
+          } catch (error) {
+            feedback.className = 'alert alert-danger';
+            feedback.textContent = error.message;
+          }
+        });
+      }
+    </script>
+  {% endif %}
+{% endblock %}

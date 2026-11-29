@@ -1,5 +1,145 @@
-{% extends 'predios/base.html' %}{% block title %}Reportes{% endblock %}
-{% block content %}<section aria-labelledby="titulo-reportes"><h1 id="titulo-reportes" class="h2">Reporte de operativos</h1><p class="text-secondary">Aplica filtros y exporta exactamente el conjunto mostrado.</p>
-<form method="get" class="card card-body mb-3" aria-label="Filtros del reporte"><div class="row g-2 align-items-end"><div class="col-12 col-md-4"><label for="id_q" class="form-label">Buscar operativo</label><input id="id_q" name="q" class="form-control" value="{{ filtros.q }}" aria-describedby="help-q"><div class="form-text" id="help-q">Nombre, predio o brigada.</div></div><div class="col-6 col-md-2"><label for="id_estado" class="form-label">Estado</label><select id="id_estado" name="estado" class="form-select"><option value="">Todos</option>{% for value,label in estados %}<option value="{{ value }}" {% if filtros.estado == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="col-6 col-md-2"><label for="id_tipo" class="form-label">Tipo</label><select id="id_tipo" name="tipo" class="form-select"><option value="">Todos</option>{% for value,label in tipos %}<option value="{{ value }}" {% if filtros.tipo == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><div class="col-6 col-md-2"><label for="id_predio" class="form-label">Predio</label><select id="id_predio" name="predio" class="form-select"><option value="">Todos</option>{% for item in predios %}<option value="{{ item.pk }}" {% if filtros.predio == item.pk|stringformat:'s' %}selected{% endif %}>{{ item.nombre }}</option>{% endfor %}</select></div><div class="col-12 col-md-2 d-flex gap-2"><button type="submit" class="btn btn-primary">Filtrar</button><button type="submit" name="export" value="csv" class="btn btn-outline-success">CSV</button></div></div></form>
-<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><caption class="visually-hidden">Operativos encontrados: {{ page_obj.paginator.count }}</caption><thead class="table-light"><tr><th scope="col">Operativo</th><th scope="col">Predio / Brigada</th><th scope="col">Estado</th><th scope="col">Inicio</th><th scope="col">Responsable</th></tr></thead><tbody>{% for item in page_obj %}<tr><th scope="row"><a href="{% url 'predios:detalle' 'operativos' item.pk %}">{{ item.nombre }}</a><br><small>{{ item.get_tipo_display }}</small></th><td>{{ item.predio.nombre }}<br>{{ item.brigada.nombre }}</td><td><span class="badge {% if item.estado == 'Completado' %}text-bg-success{% elif item.estado == 'En proceso' %}text-bg-warning{% elif item.estado == 'Cancelado' %}text-bg-secondary{% else %}text-bg-primary{% endif %}">{{ item.estado }}</span></td><td><time datetime="{{ item.inicio|date:'c' }}">{{ item.inicio|date:'d/m/Y H:i' }}</time></td><td>{{ item.responsable.get_full_name|default:item.responsable.username }}</td></tr>{% empty %}<tr><td colspan="5" class="text-center p-4">No hay operativos con esos filtros.</td></tr>{% endfor %}</tbody></table></div></div>
-{% if page_obj.paginator.num_pages > 1 %}<nav class="mt-3" aria-label="Paginación del reporte"><ul class="pagination justify-content-center">{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ filtros.q|urlencode }}&estado={{ filtros.estado|urlencode }}&tipo={{ filtros.tipo|urlencode }}&predio={{ filtros.predio }}&page={{ page_obj.previous_page_number }}">Anterior</a></li>{% endif %}<li class="page-item active" aria-current="page"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ filtros.q|urlencode }}&estado={{ filtros.estado|urlencode }}&tipo={{ filtros.tipo|urlencode }}&predio={{ filtros.predio }}&page={{ page_obj.next_page_number }}">Siguiente</a></li>{% endif %}</ul></nav>{% endif %}</section>{% endblock %}
+{% extends 'predios/base.html' %}
+
+{% block title %}Reportes{% endblock %}
+
+{% block content %}
+  <section aria-labelledby="titulo-reportes">
+    <h1 id="titulo-reportes" class="h2">Reporte de operativos</h1>
+    <p class="text-secondary">
+      Aplica filtros y exporta exactamente el conjunto mostrado.
+    </p>
+
+    <form method="get" class="card card-body mb-3" aria-label="Filtros del reporte">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label for="id_q" class="form-label">Buscar operativo</label>
+          <input
+            id="id_q"
+            name="q"
+            class="form-control"
+            value="{{ filtros.q }}"
+            aria-describedby="help-q"
+          >
+          <div class="form-text" id="help-q">Nombre, predio o brigada.</div>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="id_estado" class="form-label">Estado</label>
+          <select id="id_estado" name="estado" class="form-select">
+            <option value="">Todos</option>
+            {% for value, label in estados %}
+              <option value="{{ value }}" {% if filtros.estado == value %}selected{% endif %}>
+                {{ label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="id_tipo" class="form-label">Tipo</label>
+          <select id="id_tipo" name="tipo" class="form-select">
+            <option value="">Todos</option>
+            {% for value, label in tipos %}
+              <option value="{{ value }}" {% if filtros.tipo == value %}selected{% endif %}>
+                {{ label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="id_predio" class="form-label">Predio</label>
+          <select id="id_predio" name="predio" class="form-select">
+            <option value="">Todos</option>
+            {% for item in predios %}
+              <option
+                value="{{ item.pk }}"
+                {% if filtros.predio == item.pk|stringformat:'s' %}selected{% endif %}
+              >{{ item.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary">Filtrar</button>
+          <button type="submit" name="export" value="csv" class="btn btn-outline-success">
+            CSV
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <caption class="visually-hidden">
+            Operativos encontrados: {{ page_obj.paginator.count }}
+          </caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Operativo</th>
+              <th scope="col">Predio / Brigada</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Inicio</th>
+              <th scope="col">Responsable</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in page_obj %}
+              <tr>
+                <th scope="row">
+                  <a href="{% url 'predios:detalle' 'operativos' item.pk %}">
+                    {{ item.nombre }}
+                  </a>
+                  <br><small>{{ item.get_tipo_display }}</small>
+                </th>
+                <td>{{ item.predio.nombre }}<br>{{ item.brigada.nombre }}</td>
+                <td>
+                  <span class="badge {% if item.estado == 'Completado' %}text-bg-success{% elif item.estado == 'En proceso' %}text-bg-warning{% elif item.estado == 'Cancelado' %}text-bg-secondary{% else %}text-bg-primary{% endif %}">
+                    {{ item.estado }}
+                  </span>
+                </td>
+                <td>
+                  <time datetime="{{ item.inicio|date:'c' }}">
+                    {{ item.inicio|date:'d/m/Y H:i' }}
+                  </time>
+                </td>
+                <td>{{ item.responsable.get_full_name|default:item.responsable.username }}</td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="5" class="text-center p-4">
+                  No hay operativos con esos filtros.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="mt-3" aria-label="Paginación del reporte">
+        <ul class="pagination justify-content-center">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a
+                class="page-link"
+                href="?q={{ filtros.q|urlencode }}&estado={{ filtros.estado|urlencode }}&tipo={{ filtros.tipo|urlencode }}&predio={{ filtros.predio }}&page={{ page_obj.previous_page_number }}"
+              >Anterior</a>
+            </li>
+          {% endif %}
+          <li class="page-item active" aria-current="page">
+            <span class="page-link">
+              {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+            </span>
+          </li>
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a
+                class="page-link"
+                href="?q={{ filtros.q|urlencode }}&estado={{ filtros.estado|urlencode }}&tipo={{ filtros.tipo|urlencode }}&predio={{ filtros.predio }}&page={{ page_obj.next_page_number }}"
+              >Siguiente</a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  </section>
+{% endblock %}

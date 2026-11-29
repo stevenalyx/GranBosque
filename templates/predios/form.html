@@ -1,5 +1,75 @@
-{% extends 'predios/base.html' %}{% block title %}{{ titulo }}{% endblock %}
-{% block content %}<section class="row justify-content-center" aria-labelledby="titulo-form"><div class="col-12 col-lg-9 col-xl-8"><div class="card p-3 p-md-4"><h1 id="titulo-form" class="h2">{{ titulo }}</h1><p class="text-secondary">Los campos marcados como obligatorios deben completarse.</p>
-<form method="post" novalidate>{% csrf_token %}{% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>{% endif %}<div class="row g-3">
-{% for field in form %}<div class="col-12 col-md-6">{% if field.field.widget.input_type == 'checkbox' %}<div class="form-check mt-4">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>{% else %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span><span class="visually-hidden"> (obligatorio)</span>{% endif %}</label>{{ field }}{% endif %}<div class="form-text" id="{{ field.id_for_label }}_help">{{ field.help_text }}</div><div class="text-danger small" id="{{ field.id_for_label }}_error">{{ field.errors }}</div></div>{% endfor %}</div>
-<div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-primary">Guardar</button>{% if obj %}<a class="btn btn-outline-secondary" href="{% url 'predios:detalle' entidad obj.pk %}">Cancelar</a>{% else %}<a class="btn btn-outline-secondary" href="{% url 'predios:lista' entidad %}">Cancelar</a>{% endif %}</div></form></div></div></section>{% endblock %}
+{% extends 'predios/base.html' %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+  <section class="row justify-content-center" aria-labelledby="titulo-form">
+    <div class="col-12 col-lg-9 col-xl-8">
+      <div class="card p-3 p-md-4">
+        <h1 id="titulo-form" class="h2">{{ titulo }}</h1>
+        <p class="text-secondary">
+          Los campos marcados como obligatorios deben completarse.
+        </p>
+        {% if entidad == 'brigadas' %}
+          <div class="alert alert-info" role="note">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            El código se genera al guardar con las iniciales del nombre y el siguiente número disponible.
+            Ejemplo: <strong>BV-2</strong>.
+          </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">
+              {{ form.non_field_errors }}
+            </div>
+          {% endif %}
+          <div class="row g-3">
+            {% for field in form %}
+              <div class="col-12 col-md-6">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                  <div class="form-check mt-4">
+                    {{ field }}
+                    <label class="form-check-label" for="{{ field.id_for_label }}">
+                      {{ field.label }}
+                    </label>
+                  </div>
+                {% else %}
+                  <label class="form-label" for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                    {% if field.field.required %}
+                      <span aria-hidden="true">*</span>
+                      <span class="visually-hidden"> (obligatorio)</span>
+                    {% endif %}
+                  </label>
+                  {{ field }}
+                {% endif %}
+                <div class="form-text" id="{{ field.id_for_label }}_help">
+                  {{ field.help_text }}
+                </div>
+                <div class="text-danger small" id="{{ field.id_for_label }}_error">
+                  {{ field.errors }}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Guardar</button>
+            {% if obj %}
+              <a
+                class="btn btn-outline-secondary"
+                href="{% url 'predios:detalle' entidad obj.pk %}"
+              >Cancelar</a>
+            {% else %}
+              <a
+                class="btn btn-outline-secondary"
+                href="{% url 'predios:lista' entidad %}"
+              >Cancelar</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+{% endblock %}

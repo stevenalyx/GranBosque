@@ -1,19 +1,305 @@
-{% extends 'predios/base.html' %}{% block title %}Panel principal{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
-{% block content %}<section aria-labelledby="titulo-panel"><div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4"><div><h1 id="titulo-panel" class="h2">Panel de coordinación</h1><p class="text-secondary mb-0">Resumen operativo · Acceso: {{ rol }}</p></div><span class="badge text-bg-success">{{ user.get_full_name|default:user.username }}</span></div>
-<div class="row g-3 mb-4">
-{% for label,value,icon in kpis %}{% endfor %}
-<div class="col-6 col-xl-3"><article class="card p-3 h-100"><span class="text-secondary">Predios registrados</span><span class="kpi-number">{{ total_predios }}</span><i class="bi bi-tree text-success fs-4" aria-hidden="true"></i></article></div>
-<div class="col-6 col-xl-3"><article class="card p-3 h-100"><span class="text-secondary">Predios activos</span><span class="kpi-number">{{ predios_activos }}</span><i class="bi bi-geo-alt text-success fs-4" aria-hidden="true"></i></article></div>
-<div class="col-6 col-xl-3"><article class="card p-3 h-100"><span class="text-secondary">Brigadas disponibles</span><span class="kpi-number">{{ brigadas_disponibles }}</span><i class="bi bi-people text-success fs-4" aria-hidden="true"></i></article></div>
-<div class="col-6 col-xl-3"><article class="card p-3 h-100"><span class="text-secondary">Operativos abiertos</span><span class="kpi-number">{{ operativos_abiertos }}</span><i class="bi bi-fire text-success fs-4" aria-hidden="true"></i></article></div>
-</div><div class="row g-4"><div class="col-12 col-lg-5"><section class="card p-3 h-100"><h2 class="h5">Estado de predios</h2><canvas id="graficoPredios" role="img" aria-label="Gráfico de cantidad de predios por estado"></canvas><p class="visually-hidden">Activos: {{ predios_activos }} de {{ total_predios }} predios.</p></section></div>
-<div class="col-12 col-lg-7"><section class="card p-3 h-100"><h2 class="h5">Predios con coordenadas GPS</h2>{% if predios_mapa %}<div id="mapa" style="height:300px" aria-label="Mapa de predios forestales con coordenadas"></div><ul class="small mt-2">{% for predio in predios_mapa %}<li>{{ predio.nombre }} — {{ predio.latitud }}, {{ predio.longitud }}</li>{% endfor %}</ul>{% else %}<p class="text-secondary">Aún no hay coordenadas. Agrégalas en la ficha de cada predio para visualizarlo aquí.</p>{% endif %}</section></div>
-<div class="col-12 col-lg-5"><section class="card p-3 h-100"><h2 class="h5">Actividad reciente</h2>{% if actividad %}<ul class="list-group list-group-flush">{% for item in actividad %}<li class="list-group-item px-0"><strong>{{ item.accion }}</strong> · {{ item.descripcion }}<br><small class="text-secondary">{{ item.usuario|default:'Sistema' }} · <time datetime="{{ item.fecha|date:'c' }}">{{ item.fecha|date:'d/m/Y H:i' }}</time></small></li>{% endfor %}</ul>{% else %}<p class="text-secondary">Aún no hay actividad registrada.</p>{% endif %}</section></div>
-<div class="col-12 col-lg-7"><section class="card p-3 h-100"><h2 class="h5">Personal activo</h2><p class="kpi-number">{{ personal_activo }}</p><a href="{% url 'predios:lista' 'personal' %}">Ver directorio de personal</a></section></div></div></section>{% endblock %}
-{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script><script>
-new Chart(document.getElementById('graficoPredios'),{type:'doughnut',data:{labels:{{ chart_labels|safe }},datasets:[{data:{{ chart_data|safe }},backgroundColor:['#164e3b','#b7791f','#64748b','#b91c1c']}]},options:{plugins:{legend:{position:'bottom'}}}});
-</script>{% if predios_mapa %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-const sitios=[{% for p in predios_mapa %}[{{ p.latitud }},{{ p.longitud }},{{ p.nombre|escapejs }}]{% if not forloop.last %},{% endif %}{% endfor %}];
-const map=L.map('mapa').setView(sitios.length?[sitios[0][0],sitios[0][1]]:[-37.5,-71],6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);sitios.forEach(s=>{const popup=document.createElement('span');popup.textContent=s[2];L.marker([s[0],s[1]]).addTo(map).bindPopup(popup)});if(sitios.length>1)map.fitBounds(sitios.map(s=>[s[0],s[1]]),{padding:[20,20]});
-</script>{% endif %}{% endblock %}
+{% extends 'predios/base.html' %}
+
+{% block title %}Panel principal{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+  <section aria-labelledby="titulo-panel">
+    <div class="dashboard-hero card mb-4">
+      <div class="row align-items-center g-3">
+        <div class="col-12 col-lg-8">
+          <span class="eyebrow">CENTRO DE COORDINACIÓN FORESTAL</span>
+          <h1 id="titulo-panel" class="fw-semibold mt-3 mb-3">
+            Un bosque<br>que vale la pena<br>
+            <span class="hero-highlight">proteger.</span>
+          </h1>
+          <p class="mb-0">
+            Predios, recursos y brigadas en un solo lugar. Organiza la respuesta y mantén a tu equipo preparado.
+          </p>
+          <div class="hero-actions">
+            {% if puede_gestionar %}
+              <a href="{% url 'predios:crear' 'operativos' %}" class="btn btn-hero-primary btn-lg">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+                Nuevo operativo
+                <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+              </a>
+              <a href="{% url 'predios:lista' 'predios' %}" class="btn btn-hero-secondary btn-lg">
+                Ver predios
+              </a>
+            {% elif rol == 'Jefe Cuadrilla' %}
+              <a href="{% url 'predios:crear' 'personal' %}" class="btn btn-hero-primary btn-lg">
+                <i class="bi bi-person-plus me-1" aria-hidden="true"></i>
+                Añadir personal
+              </a>
+              <a href="{% url 'predios:lista' 'predios' %}" class="btn btn-hero-secondary btn-lg">
+                Ver predios
+              </a>
+            {% else %}
+              <a href="{% url 'predios:lista' 'predios' %}" class="btn btn-hero-primary btn-lg">
+                Ver predios
+                <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+            <span class="badge rounded-pill text-bg-light align-self-center">
+              Cargo: {{ rol }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h2 class="h4 mb-1">Resumen operativo</h2>
+        <p class="text-secondary mb-0">
+          Indicadores generales de las operaciones y recursos.
+        </p>
+      </div>
+      <span class="eyebrow">ACTUALIZADO EN TIEMPO REAL</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-xl-3">
+        <article class="card metric-card p-3 p-lg-4 h-100">
+          <div class="d-flex align-items-start justify-content-between">
+            <span class="text-secondary">Predios registrados</span>
+            <span class="metric-icon">
+              <i class="bi bi-tree" aria-hidden="true"></i>
+            </span>
+          </div>
+          <span class="kpi-number">{{ total_predios }}</span>
+          <small class="text-secondary mt-2">En el sistema</small>
+        </article>
+      </div>
+      <div class="col-6 col-xl-3">
+        <article class="card metric-card p-3 p-lg-4 h-100">
+          <div class="d-flex align-items-start justify-content-between">
+            <span class="text-secondary">Predios activos</span>
+            <span class="metric-icon">
+              <i class="bi bi-geo-alt" aria-hidden="true"></i>
+            </span>
+          </div>
+          <span class="kpi-number">{{ predios_activos }}</span>
+          <small class="text-secondary mt-2">Con seguimiento vigente</small>
+        </article>
+      </div>
+      <div class="col-6 col-xl-3">
+        <article class="card metric-card p-3 p-lg-4 h-100">
+          <div class="d-flex align-items-start justify-content-between">
+            <span class="text-secondary">Brigadas disponibles</span>
+            <span class="metric-icon">
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+            </span>
+          </div>
+          <span class="kpi-number">{{ brigadas_disponibles }}</span>
+          <small class="text-secondary mt-2">Listas para desplegar</small>
+        </article>
+      </div>
+      <div class="col-6 col-xl-3">
+        <article class="card metric-card p-3 p-lg-4 h-100">
+          <div class="d-flex align-items-start justify-content-between">
+            <span class="text-secondary">Operativos abiertos</span>
+            <span class="metric-icon">
+              <i class="bi bi-compass" aria-hidden="true"></i>
+            </span>
+          </div>
+          <span class="kpi-number">{{ operativos_abiertos }}</span>
+          <small class="text-secondary mt-2">Pendientes o en proceso</small>
+        </article>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-12 col-xl-5">
+        <section class="card p-3 p-lg-4 h-100">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <span class="eyebrow">ESTADO DEL TERRITORIO</span>
+              <h2 class="h5 mt-1 mb-0">Predios por estado</h2>
+            </div>
+            <span class="metric-icon">
+              <i class="bi bi-pie-chart" aria-hidden="true"></i>
+            </span>
+          </div>
+          <canvas
+            id="graficoPredios"
+            role="img"
+            aria-label="Gráfico de cantidad de predios por estado"
+          ></canvas>
+          <p class="visually-hidden">
+            Predios activos: {{ predios_activos }} de {{ total_predios }}.
+          </p>
+        </section>
+      </div>
+
+      <div class="col-12 col-xl-7">
+        <section class="card p-3 p-lg-4 h-100">
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+              <span class="eyebrow">UBICACIÓN</span>
+              <h2 class="h5 mt-1 mb-0">Predios activos en el mapa</h2>
+            </div>
+            <span class="metric-icon">
+              <i class="bi bi-map" aria-hidden="true"></i>
+            </span>
+          </div>
+          {% if predios_mapa %}
+            <div id="mapa" aria-label="Mapa de predios forestales con coordenadas"></div>
+            <ul class="small text-secondary mt-3 mb-0">
+              {% for predio in predios_mapa %}
+                <li>
+                  {{ predio.nombre }} — {{ predio.latitud }}, {{ predio.longitud }}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="map-empty">
+              <i class="bi bi-pin-map" aria-hidden="true"></i>
+              <p class="mb-0">
+                Agrega coordenadas GPS a un predio activo para ubicarlo aquí.
+              </p>
+            </div>
+          {% endif %}
+        </section>
+      </div>
+
+      <div class="col-12 col-lg-7">
+        <section class="card p-3 p-lg-4 h-100">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <span class="eyebrow">BITÁCORA</span>
+              <h2 class="h5 mt-1">Actividad reciente</h2>
+            </div>
+            {% if puede_gestionar %}
+              <a class="small" href="{% url 'predios:historial' %}">
+                Ver historial
+                <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+              </a>
+            {% endif %}
+          </div>
+          {% if actividad %}
+            <ul class="list-group list-group-flush">
+              {% for item in actividad %}
+                <li class="list-group-item px-0 py-3">
+                  <div class="d-flex justify-content-between gap-2">
+                    <strong>{{ item.accion }}</strong>
+                    <small class="text-secondary text-nowrap">
+                      <time datetime="{{ item.fecha|date:'c' }}">
+                        {{ item.fecha|date:'d/m H:i' }}
+                      </time>
+                    </small>
+                  </div>
+                  <div class="mt-1">{{ item.descripcion }}</div>
+                  <small class="text-secondary">
+                    {{ item.usuario|default:'Sistema' }}
+                  </small>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-secondary">Las acciones del equipo aparecerán aquí.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <div class="col-12 col-lg-5">
+        <section class="card p-3 p-lg-4 h-100">
+          <span class="eyebrow">EQUIPO DE RESPUESTA</span>
+          <h2 class="h5 mt-1">Personal activo</h2>
+          <p class="kpi-number">{{ personal_activo }}</p>
+          <p class="text-secondary">Personas disponibles en el directorio.</p>
+          <a
+            class="btn btn-outline-secondary align-self-start"
+            href="{% url 'predios:lista' 'personal' %}"
+          >
+            <i class="bi bi-people me-1" aria-hidden="true"></i>Ver equipo
+          </a>
+        </section>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    const chartText = getComputedStyle(document.documentElement)
+      .getPropertyValue('--app-text')
+      .trim();
+    const prediosChart = new Chart(
+      document.getElementById('graficoPredios'),
+      {
+        type: 'doughnut',
+        data: {
+          labels: {{ chart_labels|safe }},
+          datasets: [{
+            data: {{ chart_data|safe }},
+            backgroundColor: ['#26775b', '#d3a145', '#8a9a90', '#bb6257'],
+            borderColor: getComputedStyle(document.documentElement)
+              .getPropertyValue('--app-surface')
+              .trim(),
+            borderWidth: 3,
+          }],
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                color: chartText,
+                padding: 18,
+                usePointStyle: true,
+                pointStyle: 'circle',
+              },
+            },
+          },
+        },
+      }
+    );
+
+    document.addEventListener('bosque:themechange', () => {
+      prediosChart.options.plugins.legend.labels.color = getComputedStyle(
+        document.documentElement
+      ).getPropertyValue('--app-text').trim();
+      prediosChart.data.datasets[0].borderColor = getComputedStyle(
+        document.documentElement
+      ).getPropertyValue('--app-surface').trim();
+      prediosChart.update();
+    });
+  </script>
+
+  {% if predios_mapa %}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const sitios = [
+        {% for p in predios_mapa %}
+          [{{ p.latitud }}, {{ p.longitud }}, {{ p.nombre|escapejs }}]
+          {% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ];
+      const map = L.map('mapa').setView(
+        sitios.length ? [sitios[0][0], sitios[0][1]] : [-37.5, -71],
+        6
+      );
+      L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {attribution: '&copy; OpenStreetMap'}
+      ).addTo(map);
+      sitios.forEach((s) => {
+        const popup = document.createElement('span');
+        popup.textContent = s[2];
+        L.marker([s[0], s[1]]).addTo(map).bindPopup(popup);
+      });
+      if (sitios.length > 1) {
+        map.fitBounds(
+          sitios.map((s) => [s[0], s[1]]),
+          {padding: [20, 20]}
+        );
+      }
+    </script>
+  {% endif %}
+{% endblock %}

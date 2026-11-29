@@ -1,42 +1,192 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Sistema de gestión para brigadas forestales">
-  <title>{% block title %}Bosque Seguro{% endblock %} · Bosque Seguro</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-  <style>
-    :root{--forest:#164e3b;--forest-dark:#103b2e;--ink:#182821;--muted:#52645b;--surface:#f4f7f5}
-    body{background:var(--surface);color:var(--ink);font-size:1rem}.navbar{background:var(--forest-dark)}
-    .navbar-brand,.navbar .nav-link{color:#fff}.navbar .nav-link:hover,.navbar .nav-link:focus{color:#d5f3df}
-    .card{border:0;box-shadow:0 .25rem .8rem rgba(16,59,46,.09);border-radius:.85rem}
-    .btn-primary{--bs-btn-bg:var(--forest);--bs-btn-border-color:var(--forest);--bs-btn-hover-bg:#103b2e;--bs-btn-hover-border-color:#103b2e}
-    a{color:#12583c}a:focus,button:focus,input:focus,select:focus,textarea:focus,.form-control:focus,.form-select:focus{outline:3px solid #e19b19!important;outline-offset:2px;box-shadow:0 0 0 .15rem rgba(225,155,25,.25)}
-    .text-secondary{color:var(--muted)!important}.skip-link{position:absolute;left:-9999px}.skip-link:focus{left:1rem;top:1rem;z-index:2000;background:white;padding:.75rem}
-    .kpi-number{font-size:2rem;font-weight:700;color:var(--forest)}footer{color:var(--muted)}
-  </style>
-  {% block extra_head %}{% endblock %}
-</head>
-<body>
-<a class="skip-link" href="#contenido">Saltar al contenido principal</a>
-<header><nav class="navbar navbar-expand-lg navbar-dark" aria-label="Navegación principal"><div class="container-fluid px-lg-4">
-  <a class="navbar-brand fw-bold" href="{% url 'predios:dashboard' %}"><i class="bi bi-tree-fill me-2" aria-hidden="true"></i>Bosque Seguro</a>
-  {% if user.is_authenticated %}<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Abrir o cerrar menú"><span class="navbar-toggler-icon"></span></button>
-  <div class="collapse navbar-collapse" id="menu"><ul class="navbar-nav me-auto mb-2 mb-lg-0">
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:dashboard' %}">Panel</a></li>
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:lista' 'predios' %}">Predios</a></li>
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:lista' 'fuentes' %}">Agua</a></li>
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:lista' 'brigadas' %}">Brigadas</a></li>
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:lista' 'personal' %}">Personal</a></li>
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:lista' 'operativos' %}">Operativos</a></li>
-    <li class="nav-item"><a class="nav-link" href="{% url 'predios:reportes' %}">Reportes</a></li>
-    {% if user.is_superuser or user.perfil_bosque.rol == 'Administrador' %}<li class="nav-item"><a class="nav-link" href="{% url 'predios:historial' %}">Auditoría</a></li>{% endif %}
-  </ul><div class="d-flex align-items-center gap-3 text-white"><a class="nav-link" href="{% url 'predios:perfil' %}" aria-label="Perfil de {{ user.get_full_name|default:user.username }}"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ user.get_full_name|default:user.username }}</a><form method="post" action="{% url 'predios:logout' %}">{% csrf_token %}<button class="btn btn-outline-light btn-sm" type="submit">Salir</button></form></div></div>{% endif %}
-</div></nav></header>
-<main id="contenido" class="container-fluid px-lg-4 py-4">
-{% if messages %}<section aria-label="Notificaciones" class="mb-3">{% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert"><span>{{ message }}</span><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar notificación"></button></div>{% endfor %}</section>{% endif %}
-{% block content %}{% endblock %}
-</main><footer class="container-fluid px-lg-4 pb-3"><small>Gestión y coordinación de recursos para brigadas forestales.</small></footer>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>{% block scripts %}{% endblock %}
-</body></html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Sistema de gestión para brigadas forestales">
+    <title>{% block title %}Bosque Seguro{% endblock %} · Bosque Seguro</title>
+    <script>
+      (function () {
+        let theme = 'light';
+        try {
+          theme = localStorage.getItem('bosque-theme') || (
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+          );
+        } catch (error) {}
+        document.documentElement.setAttribute(
+          'data-bs-theme',
+          theme === 'dark' ? 'dark' : 'light'
+        );
+      })();
+    </script>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    >
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+      rel="stylesheet"
+    >
+    <style>{% include 'predios/app_styles.html' %}</style>
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body>
+    <header>
+      <nav class="navbar navbar-expand-lg" aria-label="Navegación principal">
+        <div class="container-fluid px-lg-4">
+          <a class="navbar-brand fw-bold" href="{% url 'predios:dashboard' %}">
+            <span class="brand-mark">
+              <i class="bi bi-tree-fill" aria-hidden="true"></i>
+            </span>
+            <span>Bosque<span class="brand-light">Seguro</span></span>
+          </a>
+
+          {% if user.is_authenticated %}
+            <button
+              class="navbar-toggler order-lg-3"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#menu"
+              aria-controls="menu"
+              aria-expanded="false"
+              aria-label="Abrir o cerrar menú"
+            >
+              <span class="navbar-toggler-icon"></span>
+            </button>
+          {% endif %}
+
+          <div class="collapse navbar-collapse order-lg-2" id="menu">
+            {% if user.is_authenticated %}
+              <ul class="navbar-nav mx-lg-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'predios:dashboard' %}">
+                    <span>Inicio</span>
+                  </a>
+                </li>
+                <li class="nav-item dropdown">
+                  <button
+                    class="nav-link dropdown-toggle"
+                    type="button"
+                    id="recursosMenu"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                  >Recursos</button>
+                  <ul class="dropdown-menu" aria-labelledby="recursosMenu">
+                    <li>
+                      <a class="dropdown-item" href="{% url 'predios:lista' 'predios' %}">
+                        <i class="bi bi-geo-alt" aria-hidden="true"></i> Predios
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="{% url 'predios:lista' 'fuentes' %}">
+                        <i class="bi bi-droplet" aria-hidden="true"></i> Fuentes de agua
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="{% url 'predios:lista' 'brigadas' %}">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i> Brigadas
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="{% url 'predios:lista' 'personal' %}">
+                        <i class="bi bi-people" aria-hidden="true"></i> Personal
+                      </a>
+                    </li>
+                  </ul>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'predios:lista' 'operativos' %}">
+                    <span>Operativos</span>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'predios:reportes' %}">
+                    <span>Reportes</span>
+                  </a>
+                </li>
+                {% if user.is_superuser or user.perfil_bosque.cargo == 'Gerente' or user.perfil_bosque.cargo == 'Jefe Patrimonio' or user.perfil_bosque.cargo == 'Administrador Patrimonio' or user.perfil_bosque.cargo == 'Supervisor' or user.perfil_bosque.cargo == 'Guarda' or user.perfil_bosque.cargo == 'Jefe Brigada' %}
+                  <li class="nav-item">
+                    <a class="nav-link" href="{% url 'predios:gestion_cargos' %}">
+                      <span>Cargos</span>
+                    </a>
+                  </li>
+                  <li class="nav-item">
+                    <a class="nav-link" href="{% url 'predios:historial' %}">
+                      <span>Auditoría</span>
+                    </a>
+                  </li>
+                {% endif %}
+              </ul>
+
+              <div class="account-tools">
+                <a
+                  class="account-link"
+                  href="{% url 'predios:perfil' %}"
+                  aria-label="Perfil de {{ user.get_full_name|default:user.username }}"
+                >
+                  <span class="account-avatar">
+                    <i class="bi bi-person" aria-hidden="true"></i>
+                  </span>
+                  <span class="account-name">
+                    {{ user.get_full_name|default:user.username }}
+                  </span>
+                </a>
+                <form method="post" action="{% url 'predios:logout' %}">
+                  {% csrf_token %}
+                  <button class="btn btn-quiet btn-sm" type="submit">Salir</button>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="theme-tools order-lg-4">
+            <button
+              id="themeToggle"
+              class="theme-toggle"
+              type="button"
+              aria-label="Activar modo oscuro"
+              aria-pressed="false"
+            >
+              <span class="theme-toggle-icon">
+                <i id="themeIcon" class="bi bi-moon-stars" aria-hidden="true"></i>
+              </span>
+              <span id="themeLabel">Modo oscuro</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main id="contenido" class="container-fluid px-lg-4 py-4">
+      {% if messages %}
+        <section aria-label="Notificaciones" class="mb-3">
+          {% for message in messages %}
+            <div
+              class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show"
+              role="alert"
+            >
+              <span>{{ message }}</span>
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Cerrar notificación"
+              ></button>
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="container-fluid px-lg-4 pb-3">
+      <small>Gestión y coordinación de recursos para brigadas forestales.</small>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>{% include 'predios/theme_script.html' %}</script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>
