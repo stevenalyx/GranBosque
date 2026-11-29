@@ -1,6 +1,9 @@
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError
 
 from .models import (
     Brigada,
@@ -61,9 +64,42 @@ class FuenteAguaForm(AccessibleModelForm):
 
 
 class BrigadaForm(AccessibleModelForm):
+    codigo = forms.CharField(
+        label='Código',
+        max_length=16,
+        required=False,
+        help_text=(
+            'Escribe el código que quieres usar, por ejemplo CV-6. '
+            'Si lo dejas vacío, se generará automáticamente.'
+        ),
+    )
+
     class Meta:
         model = Brigada
-        fields = ['nombre', 'base', 'jefe', 'estado', 'telefono_radio']
+        fields = ['nombre', 'codigo', 'base', 'jefe', 'estado', 'telefono_radio']
+
+    def clean_codigo(self):
+        codigo = self.cleaned_data.get('codigo', '')
+        codigo = re.sub(r'\s*-\s*', '-', codigo.strip()).upper()
+        if not codigo:
+            if self.instance.pk:
+                raise ValidationError('Ingresa el código de la brigada.')
+            nombre = self.cleaned_data.get('nombre')
+            if not nombre:
+                raise ValidationError(
+                    'Ingresa el nombre para generar un código automáticamente.'
+                )
+            codigo = Brigada.generar_codigo(nombre)
+        if not re.fullmatch(r'[A-Z0-9]+-[A-Z0-9]+', codigo):
+            raise ValidationError(
+                'Usa el formato LETRAS-NÚMERO, por ejemplo CV-6.'
+            )
+        brigadas = Brigada.objects.filter(codigo__iexact=codigo)
+        if self.instance.pk:
+            brigadas = brigadas.exclude(pk=self.instance.pk)
+        if brigadas.exists():
+            raise ValidationError('Ya existe una brigada con ese código.')
+        return codigo
 
 
 class PersonalForm(AccessibleModelForm):

@@ -102,7 +102,9 @@
           {% for item in page_obj %}
             <tr>
               <th scope="row">
-                <a href="{% url 'predios:detalle' entidad item.pk %}">{{ item }}</a>
+                <a href="{% url 'predios:detalle' entidad item.pk %}">
+                  {% if entidad == 'brigadas' %}{{ item.codigo }}{% else %}{{ item }}{% endif %}
+                </a>
               </th>
               <td>
                 {% if entidad == 'predios' %}

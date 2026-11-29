@@ -1,9 +1,12 @@
 {% extends 'predios/base.html' %}
+{% load static %}
 
 {% block title %}Panel principal{% endblock %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {% if predios_mapa %}
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.css">
+  {% endif %}
 {% endblock %}
 
 {% block content %}
@@ -126,6 +129,8 @@
           </div>
           <canvas
             id="graficoPredios"
+            data-labels="{{ chart_labels }}"
+            data-values="{{ chart_data }}"
             role="img"
             aria-label="Gráfico de cantidad de predios por estado"
           ></canvas>
@@ -147,7 +152,11 @@
             </span>
           </div>
           {% if predios_mapa %}
-            <div id="mapa" aria-label="Mapa de predios forestales con coordenadas"></div>
+            <div
+              id="mapa"
+              data-predios="{{ map_markers }}"
+              aria-label="Mapa de predios forestales con coordenadas"
+            ></div>
             <ul class="small text-secondary mt-3 mb-0">
               {% for predio in predios_mapa %}
                 <li>
@@ -224,82 +233,6 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script>
-    const chartText = getComputedStyle(document.documentElement)
-      .getPropertyValue('--app-text')
-      .trim();
-    const prediosChart = new Chart(
-      document.getElementById('graficoPredios'),
-      {
-        type: 'doughnut',
-        data: {
-          labels: {{ chart_labels|safe }},
-          datasets: [{
-            data: {{ chart_data|safe }},
-            backgroundColor: ['#26775b', '#d3a145', '#8a9a90', '#bb6257'],
-            borderColor: getComputedStyle(document.documentElement)
-              .getPropertyValue('--app-surface')
-              .trim(),
-            borderWidth: 3,
-          }],
-        },
-        options: {
-          responsive: true,
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: {
-                color: chartText,
-                padding: 18,
-                usePointStyle: true,
-                pointStyle: 'circle',
-              },
-            },
-          },
-        },
-      }
-    );
-
-    document.addEventListener('bosque:themechange', () => {
-      prediosChart.options.plugins.legend.labels.color = getComputedStyle(
-        document.documentElement
-      ).getPropertyValue('--app-text').trim();
-      prediosChart.data.datasets[0].borderColor = getComputedStyle(
-        document.documentElement
-      ).getPropertyValue('--app-surface').trim();
-      prediosChart.update();
-    });
-  </script>
-
-  {% if predios_mapa %}
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-      const sitios = [
-        {% for p in predios_mapa %}
-          [{{ p.latitud }}, {{ p.longitud }}, {{ p.nombre|escapejs }}]
-          {% if not forloop.last %},{% endif %}
-        {% endfor %}
-      ];
-      const map = L.map('mapa').setView(
-        sitios.length ? [sitios[0][0], sitios[0][1]] : [-37.5, -71],
-        6
-      );
-      L.tileLayer(
-        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        {attribution: '&copy; OpenStreetMap'}
-      ).addTo(map);
-      sitios.forEach((s) => {
-        const popup = document.createElement('span');
-        popup.textContent = s[2];
-        L.marker([s[0], s[1]]).addTo(map).bindPopup(popup);
-      });
-      if (sitios.length > 1) {
-        map.fitBounds(
-          sitios.map((s) => [s[0], s[1]]),
-          {padding: [20, 20]}
-        );
-      }
-    </script>
-  {% endif %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script type="module" src="{% static 'predios/dashboard.js' %}"></script>
 {% endblock %}

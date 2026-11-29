@@ -191,6 +191,13 @@ def dashboard(request):
     estado_predios = list(
         Predio.objects.values('estado').annotate(total=Count('id')).order_by('estado')
     )
+    predios_mapa = list(
+        Predio.objects.filter(
+            estado='Activo',
+            latitud__isnull=False,
+            longitud__isnull=False,
+        )
+    )
     perfil = getattr(request.user, 'perfil_bosque', None)
     context = {
         'total_predios': Predio.objects.count(),
@@ -207,10 +214,13 @@ def dashboard(request):
         'chart_data': json.dumps([item['total'] for item in estado_predios]),
         'rol': cargo_de(request.user) or 'Brigadista',
         'puede_gestionar': tiene_acceso_total(request.user),
-        'predios_mapa': Predio.objects.filter(
-            estado='Activo',
-            latitud__isnull=False,
-            longitud__isnull=False,
+        'predios_mapa': predios_mapa,
+        'map_markers': json.dumps(
+            [
+                [float(p.latitud), float(p.longitud), p.nombre]
+                for p in predios_mapa
+            ],
+            ensure_ascii=False,
         ),
     }
     return render(request, 'predios/dashboard.html', context)
@@ -348,7 +358,8 @@ def entidad_crear(request, entidad):
                 if entidad == 'predios':
                     obj.creado_por = request.user
                 elif entidad == 'brigadas':
-                    obj.codigo = Brigada.generar_codigo(obj.nombre)
+                    if not obj.codigo:
+                        obj.codigo = Brigada.generar_codigo(obj.nombre)
                 elif entidad == 'operativos' and not obj.responsable_id:
                     obj.responsable = request.user
                 obj.full_clean()
@@ -661,5 +672,5 @@ def historial(request):
     return render(
         request,
         'predios/historial.html',
-        {'page_obj': Paginator(qs, 25).get_page(request.GET.get('page')), 'q': q},
+        {'page_obj': Paginator(qs, 15).get_page(request.GET.get('page')), 'q': q},
     )
