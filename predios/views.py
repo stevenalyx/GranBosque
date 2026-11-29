@@ -253,8 +253,13 @@ def reportes(request):
         response.write('\ufeff')
         writer = csv.writer(response)
         writer.writerow(['Operativo', 'Tipo', 'Predio', 'Brigada', 'Estado', 'Inicio', 'Término', 'Responsable'])
+        def safe_cell(value):
+            text = str(value or '')
+            if text.lstrip().startswith(('=', '+', '-', '@', '\t', '\r')):
+                return "'" + text
+            return text
         for item in qs:
-            writer.writerow([item.nombre, item.get_tipo_display(), item.predio.nombre, item.brigada.nombre, item.estado, item.inicio, item.fin or '', item.responsable.get_full_name() or item.responsable.username])
+            writer.writerow([safe_cell(item.nombre), safe_cell(item.get_tipo_display()), safe_cell(item.predio.nombre), safe_cell(item.brigada.nombre), safe_cell(item.estado), safe_cell(item.inicio), safe_cell(item.fin), safe_cell(item.responsable.get_full_name() or item.responsable.username)])
         return response
     from django.core.paginator import Paginator
     page = Paginator(qs, 20).get_page(request.GET.get('page'))

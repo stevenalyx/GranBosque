@@ -15,5 +15,5 @@
 new Chart(document.getElementById('graficoPredios'),{type:'doughnut',data:{labels:{{ chart_labels|safe }},datasets:[{data:{{ chart_data|safe }},backgroundColor:['#164e3b','#b7791f','#64748b','#b91c1c']}]},options:{plugins:{legend:{position:'bottom'}}}});
 </script>{% if predios_mapa %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
 const sitios=[{% for p in predios_mapa %}[{{ p.latitud }},{{ p.longitud }},{{ p.nombre|escapejs }}]{% if not forloop.last %},{% endif %}{% endfor %}];
-const map=L.map('mapa').setView(sitios.length?[sitios[0][0],sitios[0][1]]:[-37.5,-71],6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);sitios.forEach(s=>L.marker([s[0],s[1]]).addTo(map).bindPopup(s[2]));
+const map=L.map('mapa').setView(sitios.length?[sitios[0][0],sitios[0][1]]:[-37.5,-71],6);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);sitios.forEach(s=>{const popup=document.createElement('span');popup.textContent=s[2];L.marker([s[0],s[1]]).addTo(map).bindPopup(popup)});
 </script>{% endif %}{% endblock %}
